@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline Image Gallery</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    .gallery-wrapper {
+      min-height: 100%;
+      width: 100%;
+      overflow-auto;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    
+    .gallery-header {
+      text-align: center;
+      padding: 3rem 2rem 2rem;
+    }
+    
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 2rem;
+      padding: 2rem;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    
+    .gallery-item {
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      cursor: pointer;
+    }
+    
+    .gallery-item:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+    }
+    
+    .image-container {
+      width: 100%;
+      height: 250px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    
+    .image-container svg {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    
+    .image-caption {
+      padding: 1.25rem;
+      text-align: center;
+    }
+    
+    .lightbox {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .lightbox.active {
+      display: flex;
+    }
+    
+    .lightbox-backdrop {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.9);
+    }
+    
+    .lightbox-content {
+      position: relative;
+      max-width: 90%;
+      max-height: 90%;
+      z-index: 1001;
+    }
+    
+    .lightbox-image {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+    }
+    
+    .lightbox-close {
+      position: absolute;
+      top: -40px;
+      right: 0;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 6px;
+      font-size: 1.25rem;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+    
+    @media (max-width: 768px) {
+      .gallery-grid {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1.5rem;
+        padding: 1.5rem;
+      }
+      
+      .gallery-header {
+        padding: 2rem 1.5rem 1.5rem;
+      }
+      
+      .image-container {
+        height: 200px;
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body class="h-full">
+  <div class="gallery-wrapper" id="galleryWrapper">
+   <header class="gallery-header">
+    <h1 id="galleryTitle" style="font-size: 2.5rem; margin-bottom: 0.5rem;">My Project Gallery</h1>
+    <p id="subtitleText" style="font-size: 1.125rem; opacity: 0.8;">Beautiful images that work offline</p>
+   </header>
+   <main class="gallery-grid" id="galleryGrid"><!-- Gallery items will be inserted here -->
+   </main>
+  </div>
+  <div class="lightbox" id="lightbox">
+   <div class="lightbox-backdrop" id="lightboxBackdrop"></div>
+   <div class="lightbox-content"><button class="lightbox-close" id="lightboxClose">✕ Close</button>
+    <div id="lightboxImageContainer"></div>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      background_color: '#f0f4f8',
+      card_background: '#ffffff',
+      text_color: '#1a202c',
+      accent_color: '#4299e1',
+      button_color: '#2b6cb0',
+      font_family: 'Segoe UI',
+      font_size: 16,
+      gallery_title: 'My Project Gallery',
+      subtitle_text: 'Beautiful images that work offline'
+    };
+
+    const galleryImages = [
+      {
+        id: 1,
+        caption: 'Code Alpha',
+        svg: `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="300" fill="#0a0a0a"/>
+          <rect x="50" y="50" width="300" height="200" rx="15" fill="#1a1a2e" stroke="#00d9ff" stroke-width="3"/>
+          <text x="200" y="130" font-family="Arial, sans-serif" font-size="48" font-weight="bold" fill="#00d9ff" text-anchor="middle">CODE</text>
+          <text x="200" y="180" font-family="Arial, sans-serif" font-size="52" font-weight="bold" fill="#ffffff" text-anchor="middle">ALPHA</text>
+          <circle cx="80" cy="80" r="8" fill="#00d9ff"/>
+          <circle cx="320" cy="80" r="8" fill="#00d9ff"/>
+          <circle cx="80" cy="220" r="8" fill="#00d9ff"/>
+          <circle cx="320" cy="220" r="8" fill="#00d9ff"/>
+        </svg>`
+      },
+      {
+        id: 2,
+        caption: 'GitHub',
+        svg: `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="300" fill="#0d1117"/>
+          <path d="M200 80 c-38.66 0-70 31.34-70 70 c0 30.92 20.06 57.17 47.86 66.45 c3.5 0.64 4.79-1.52 4.79-3.38 c0-1.67-0.06-6.09-0.09-11.95 c-19.48 4.24-23.59-9.39-23.59-9.39 c-3.18-8.08-7.76-10.23-7.76-10.23 c-6.35-4.34 0.48-4.25 0.48-4.25 c7.02 0.49 10.71 7.21 10.71 7.21 c6.24 10.69 16.37 7.6 20.36 5.81 c0.63-4.52 2.44-7.6 4.44-9.35 c-15.54-1.77-31.87-7.77-31.87-34.58 c0-7.64 2.73-13.88 7.21-18.78 c-0.72-1.77-3.12-8.89 0.69-18.53 c0 0 5.88-1.88 19.25 7.17 c5.58-1.55 11.57-2.33 17.52-2.36 c5.95 0.03 11.94 0.81 17.52 2.36 c13.37-9.05 19.24-7.17 19.24-7.17 c3.82 9.64 1.42 16.76 0.7 18.53 c4.49 4.9 7.2 11.14 7.2 18.78 c0 26.87-16.36 32.79-31.95 34.52 c2.51 2.16 4.75 6.43 4.75 12.96 c0 9.35-0.08 16.89-0.08 19.18 c0 1.87 1.26 4.05 4.82 3.37 C249.94 207.16 270 180.92 270 150 C270 111.34 238.66 80 200 80 z" fill="#ffffff"/>
+          <text x="200" y="270" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#ffffff" text-anchor="middle">GITHUB</text>
+        </svg>`
+      },
+      {
+        id: 3,
+        caption: 'Python',
+        svg: `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="pyBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" style="stop-color:#387eb8"/>
+              <stop offset="100%" style="stop-color:#366994"/>
+            </linearGradient>
+            <linearGradient id="pyYellow" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" style="stop-color:#ffe873"/>
+              <stop offset="100%" style="stop-color:#ffc331"/>
+            </linearGradient>
+          </defs>
+          <rect width="400" height="300" fill="#1e1e1e"/>
+          <path d="M160 80 h40 c15 0 25 10 25 25 v30 h-60 v8 h85 c10 0 15 8 15 18 v20 c0 10-5 18-15 18 h-25 v25 c0 15-10 25-25 25 h-40 c-15 0-25-10-25-25 v-30 h60 v-8 h-85 c-10 0-15-8-15-18 v-20 c0-10 5-18 15-18 h25 v-25 c0-15 10-25 25-25 z" fill="url(#pyBlue)"/>
+          <path d="M240 100 h40 c15 0 25 10 25 25 v30 h-60 v8 h85 c10 0 15 8 15 18 v20 c0 10-5 18-15 18 h-25 v25 c0 15-10 25-25 25 h-40 c-15 0-25-10-25-25 v-30 h60 v-8 h-85 c-10 0-15-8-15-18 v-20 c0-10 5-18 15-18 h25 v-25 c0-15 10-25 25-25 z" fill="url(#pyYellow)"/>
+          <circle cx="172" cy="95" r="6" fill="#ffffff"/>
+          <circle cx="268" cy="205" r="6" fill="#ffffff"/>
+        </svg>`
+      },
+      {
+        id: 4,
+        caption: 'React',
+        svg: `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="300" fill="#20232a"/>
+          <g transform="translate(200, 150)">
+            <ellipse rx="100" ry="40" fill="none" stroke="#61dafb" stroke-width="4"/>
+            <ellipse rx="100" ry="40" fill="none" stroke="#61dafb" stroke-width="4" transform="rotate(60)"/>
+            <ellipse rx="100" ry="40" fill="none" stroke="#61dafb" stroke-width="4" transform="rotate(120)"/>
+            <circle r="12" fill="#61dafb"/>
+          </g>
+          <text x="200" y="260" font-family="Arial, sans-serif" font-size="32" font-weight="bold" fill="#61dafb" text-anchor="middle">React</text>
+        </svg>`
+      },
+      {
+        id: 5,
+        caption: 'Node.js',
+        svg: `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="300" fill="#1a1a1a"/>
+          <g transform="translate(200, 130)">
+            <path d="M0-60 L52-30 L52 30 L0 60 L-52 30 L-52-30 Z" fill="#68a063"/>
+            <path d="M0-60 L52-30 L52 30 L0 60 Z" fill="#539e43"/>
+            <path d="M-15-35 L-15 35 L0 43 L0-43 Z" fill="#333333"/>
+            <path d="M15-35 L15 35 L0 43 L0-43 Z" fill="#333333"/>
+          </g>
+          <text x="200" y="240" font-family="Arial, sans-serif" font-size="36" font-weight="bold" fill="#68a063" text-anchor="middle">Node.js</text>
+        </svg>`
+      },
+      {
+        id: 6,
+        caption: 'Docker',
+        svg: `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="300" fill="#0d1117"/>
+          <g transform="translate(200, 120)">
+            <rect x="-70" y="0" width="20" height="18" fill="#2396ed" rx="2"/>
+            <rect x="-45" y="0" width="20" height="18" fill="#2396ed" rx="2"/>
+            <rect x="-20" y="0" width="20" height="18" fill="#2396ed" rx="2"/>
+            <rect x="5" y="0" width="20" height="18" fill="#2396ed" rx="2"/>
+            
+            <rect x="-70" y="-22" width="20" height="18" fill="#2396ed" rx="2"/>
+            <rect x="-45" y="-22" width="20" height="18" fill="#2396ed" rx="2"/>
+            <rect x="-20" y="-22" width="20" height="18" fill="#2396ed" rx="2"/>
+            
+            <rect x="-45" y="-44" width="20" height="18" fill="#2396ed" rx="2"/>
+            <rect x="-20" y="-44" width="20" height="18" fill="#2396ed" rx="2"/>
+            
+            <rect x="30" y="0" width="20" height="18" fill="#2396ed" rx="2"/>
+            
+            <path d="M 55 9 Q 75 9 75 25 Q 75 15 85 15 Q 95 15 95 25 L 95 9 Q 95 0 85 0 L 55 0 Z" fill="#2396ed"/>
+          </g>
+          <text x="200" y="200" font-family="Arial, sans-serif" font-size="40" font-weight="bold" fill="#2396ed" text-anchor="middle">Docker</text>
+        </svg>`
+      }
+    ];
+
+    function renderGallery() {
+      const grid = document.getElementById('galleryGrid');
+      grid.innerHTML = '';
+      
+      galleryImages.forEach(image => {
+        const item = document.createElement('article');
+        item.className = 'gallery-item';
+        item.setAttribute('role', 'button');
+        item.setAttribute('tabindex', '0');
+        item.setAttribute('aria-label', `View ${image.caption}`);
+        
+        const config = window.elementSdk?.config || defaultConfig;
+        const cardBg = config.card_background || defaultConfig.card_background;
+        const textColor = config.text_color || defaultConfig.text_color;
+        const accentColor = config.accent_color || defaultConfig.accent_color;
+        
+        item.style.backgroundColor = cardBg;
+        
+        item.innerHTML = `
+          <div class="image-container">
+            ${image.svg}
+          </div>
+          <div class="image-caption">
+            <h3 style="color: ${textColor}; font-size: 1.125rem; font-weight: 600;">${image.caption}</h3>
+          </div>
+        `;
+        
+        item.addEventListener('click', () => openLightbox(image));
+        item.addEventListener('keypress', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openLightbox(image);
+          }
+        });
+        
+        grid.appendChild(item);
+      });
+    }
+
+    function openLightbox(image) {
+      const lightbox = document.getElementById('lightbox');
+      const container = document.getElementById('lightboxImageContainer');
+      
+      container.innerHTML = `
+        <div style="background: white; padding: 1rem; border-radius: 8px;">
+          ${image.svg}
+          <p style="text-align: center; margin-top: 1rem; font-size: 1.25rem; font-weight: 600;">${image.caption}</p>
+        </div>
+      `;
+      
+      lightbox.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeLightbox() {
+      const lightbox = document.getElementById('lightbox');
+      lightbox.classList.remove('active');
+      document.body.style.overflow = 'auto';
+    }
+
+    document.getElementById('lightboxClose').addEventListener('click', closeLightbox);
+    document.getElementById('lightboxBackdrop').addEventListener('click', closeLightbox);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeLightbox();
+      }
+    });
+
+    async function onConfigChange(config) {
+      const wrapper = document.getElementById('galleryWrapper');
+      const title = document.getElementById('galleryTitle');
+      const subtitle = document.getElementById('subtitleText');
+      const closeButton = document.getElementById('lightboxClose');
+      
+      const customFont = config.font_family || defaultConfig.font_family;
+      const baseFontSize = config.font_size || defaultConfig.font_size;
+      const bgColor = config.background_color || defaultConfig.background_color;
+      const textColor = config.text_color || defaultConfig.text_color;
+      const buttonColor = config.button_color || defaultConfig.button_color;
+      const galleryTitle = config.gallery_title || defaultConfig.gallery_title;
+      const subtitleText = config.subtitle_text || defaultConfig.subtitle_text;
+      
+      wrapper.style.backgroundColor = bgColor;
+      wrapper.style.fontFamily = `${customFont}, 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif`;
+      
+      title.textContent = galleryTitle;
+      title.style.color = textColor;
+      title.style.fontSize = `${baseFontSize * 2.5}px`;
+      
+      subtitle.textContent = subtitleText;
+      subtitle.style.color = textColor;
+      subtitle.style.fontSize = `${baseFontSize * 1.125}px`;
+      
+      closeButton.style.backgroundColor = buttonColor;
+      closeButton.style.color = '#ffffff';
+      closeButton.style.fontSize = `${baseFontSize * 1.25}px`;
+      
+      renderGallery();
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.card_background || defaultConfig.card_background,
+              set: (value) => {
+                config.card_background = value;
+                window.elementSdk.setConfig({ card_background: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            },
+            {
+              get: () => config.accent_color || defaultConfig.accent_color,
+              set: (value) => {
+                config.accent_color = value;
+                window.elementSdk.setConfig({ accent_color: value });
+              }
+            },
+            {
+              get: () => config.button_color || defaultConfig.button_color,
+              set: (value) => {
+                config.button_color = value;
+                window.elementSdk.setConfig({ button_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (value) => {
+              config.font_size = value;
+              window.elementSdk.setConfig({ font_size: value });
+            }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ['gallery_title', config.gallery_title || defaultConfig.gallery_title],
+          ['subtitle_text', config.subtitle_text || defaultConfig.subtitle_text]
+        ])
+      });
+    }
+
+    renderGallery();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9b511a3ec3467f8b',t:'MTc2NjkyNTM3OC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
